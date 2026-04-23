@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Portfolio 美股管理</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0a0f;--bg2:#13131a;--bg3:#1c1c26;
+  --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.14);
+  --text:#f0f0f0;--text2:#9090a0;--text3:#606070;
+  --green:#10b981;--green2:#059669;--red:#f43f5e;--red2:#e11d48;
+  --blue:#3b82f6;--blue2:#2563eb;
+  --radius:12px;--radius-sm:8px;
+}
+body{background:var(--bg);color:var(--text);font-family:'SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;font-size:15px}
+
+/* NAV */
+nav{background:rgba(10,10,15,0.95);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+.nav-title{font-size:17px;font-weight:700;letter-spacing:-0.3px;display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;background:var(--green);border-radius:50%;display:inline-block}
+.sync-btn{background:var(--bg3);border:1px solid var(--border2);color:var(--text2);padding:8px 14px;border-radius:20px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .2s}
+.sync-btn:hover{color:var(--text);border-color:var(--green)}
+.sync-btn.loading{color:var(--green)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinning{animation:spin .8s linear infinite;display:inline-block}
+
+/* TABS */
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--border);background:var(--bg);scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:12px 16px;font-size:13px;font-weight:500;color:var(--text3);white-space:nowrap;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;flex-shrink:0}
+.tab.active{color:var(--text);border-bottom-color:var(--green)}
+
+/* CONTENT */
+.page{display:none;padding:16px;max-width:600px;margin:0 auto}
+.page.active{display:block}
+
+/* CARDS */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.card-sm{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.label{font-size:11px;color:var(--text3);letter-spacing:0.5px;text-transform:uppercase;margin-bottom:4px}
+.value{font-size:22px;font-weight:700;letter-spacing:-0.5px}
+.value-sm{font-size:15px;font-weight:600}
+.green{color:var(--green)}
+.red{color:var(--red)}
+.muted{color:var(--text2)}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 18px;border-radius:20px;border:none;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;-webkit-tap-highlight-color:transparent}
+.btn-green{background:var(--green);color:#fff}
+.btn-green:hover{background:var(--green2)}
+.btn-red{background:var(--red);color:#fff}
+.btn-red:hover{background:var(--red2)}
+.btn-blue{background:var(--blue);color:#fff}
+.btn-blue:hover{background:var(--blue2)}
+.btn-sm{padding:6px 12px;font-size:12px;border-radius:16px}
+
+/* PAGE HEADER */
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.cash-big{font-size:28px;font-weight:800;letter-spacing:-1px}
+
+/* TABLE */
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:var(--radius);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{padding:10px 12px;text-align:left;color:var(--text3);font-size:11px;font-weight:600;letter-spacing:0.5px;text-transform:uppercase;border-bottom:1px solid var(--border);background:var(--bg3)}
+td{padding:10px 12px;border-bottom:1px solid var(--border);color:var(--text)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,0.02)}
+td.right,th.right{text-align:right}
+.symbol{font-weight:700;font-size:14px}
+.empty{text-align:center;padding:40px;color:var(--text3)}
+
+/* LOG ITEMS */
+.log-item{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)}
+.log-item:last-child{border-bottom:none}
+.log-meta{font-size:11px;color:var(--text3);margin-top:2px}
+
+/* DIALOG */
+dialog{border:none;background:transparent;padding:12px;width:100%;max-width:420px}
+dialog::backdrop{background:rgba(0,0,0,0.75);backdrop-filter:blur(6px)}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:18px;padding:22px;overflow:hidden}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.modal-title{font-size:17px;font-weight:700}
+.close-btn{background:var(--bg3);border:none;width:30px;height:30px;border-radius:50%;cursor:pointer;color:var(--text2);font-size:18px;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.form-group{margin-bottom:14px}
+.form-label{display:block;font-size:12px;color:var(--text2);margin-bottom:6px;font-weight:500}
+.form-input{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:12px 14px;color:var(--text);font-size:16px;outline:none;transition:border .2s;-webkit-appearance:none}
+.form-input:focus{border-color:var(--green)}
+.form-input::placeholder{color:var(--text3)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.radio-group{display:flex;gap:16px}
+.radio-label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--text);cursor:pointer}
+.stock-info{background:var(--bg3);border-radius:var(--radius-sm);padding:12px;margin-bottom:14px}
+.stock-info .label{margin-bottom:2px}
+.stock-info .value{font-size:20px}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;font-weight:600;margin-left:6px}
+.tag-my{background:rgba(16,185,129,0.15);color:var(--green)}
+.tag-dad{background:rgba(59,130,246,0.15);color:var(--blue)}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-title"><span class="dot"></span> Portfolio</div>
+  <button class="sync-btn" onclick="syncPrices()" id="syncBtn">
+    <span id="syncIcon">↻</span> 同步現價
+  </button>
+</nav>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('overview')">總覽</div>
+  <div class="tab" onclick="showTab('my')">我的持股</div>
+  <div class="tab" onclick="showTab('dad')">爸爸持股</div>
+  <div class="tab" onclick="showTab('cash')">現金管理</div>
+  <div class="tab" onclick="showTab('perf')">績效分析</div>
+  <div class="tab" onclick="showTab('logs')">交易日誌</div>
+</div>
+
+<!-- 總覽 -->
+<div class="page active" id="page-overview">
+  <div class="grid2" style="margin-bottom:10px">
+    <div class="card-sm"><div class="label">我的現金</div><div class="value-sm green" id="ov-cash-my">$0.00</div></div>
+    <div class="card-sm"><div class="label">爸爸現金</div><div class="value-sm green" id="ov-cash-dad">$0.00</div></div>
+  </div>
+  <div class="grid2" style="margin-bottom:10px">
+    <div class="card-sm"><div class="label">我的市值</div><div class="value-sm" id="ov-mv-my">$0.00</div><div id="ov-gain-my" class="muted" style="font-size:12px;margin-top:2px">--</div></div>
+    <div class="card-sm"><div class="label">爸爸市值</div><div class="value-sm" id="ov-mv-dad">$0.00</div><div id="ov-gain-dad" class="muted" style="font-size:12px;margin-top:2px">--</div></div>
+  </div>
+  <div class="grid2">
+    <div class="card-sm"><div class="label">我的已實現</div><div class="value-sm" id="ov-real-my">$0.00</div></div>
+    <div class="card-sm"><div class="label">爸爸已實現</div><div class="value-sm" id="ov-real-dad">$0.00</div></div>
+  </div>
+</div>
+
+<!-- 我的持股 -->
+<div class="page" id="page-my">
+  <div class="page-header">
+    <div>
+      <div class="label">我的現金</div>
+      <div class="cash-big green" id="my-cash">$0.00</div>
+    </div>
+    <button class="btn btn-green" onclick="openBuy('my')">+ 買入</button>
+  </div>
+  <div class="table-wrap">
+    <table><thead><tr>
+      <th>代號</th><th class="right">股數</th><th class="right">均價</th><th class="right">現價</th><th class="right">損益</th><th class="right">操作</th>
+    </tr></thead><tbody id="my-table"><tr><td colspan="6" class="empty">尚無持股</td></tr></tbody></table>
+  </div>
+</div>
+
+<!-- 爸爸持股 -->
+<div class="page" id="page-dad">
+  <div class="page-header">
+    <div>
+      <div class="label">爸爸現金</div>
+      <div class="cash-big green" id="dad-cash">$0.00</div>
+    </div>
+    <button class="btn btn-green" onclick="openBuy('dad')">+ 買入</button>
+  </div>
+  <div class="table-wrap">
+    <table><thead><tr>
+      <th>代號</th><th class="right">股數</th><th class="right">均價</th><th class="right">現價</th><th class="right">損益</th><th class="right">操作</th>
+    </tr></thead><tbody id="dad-table"><tr><td colspan="6" class="empty">尚無持股</td></tr></tbody></table>
+  </div>
+</div>
+
+<!-- 現金管理 -->
+<div class="page" id="page-cash">
+  <div class="grid2" style="margin-bottom:16px">
+    <div class="card-sm"><div class="label">我的現金</div><div class="value-sm green" id="cash-my-val">$0.00</div></div>
+    <div class="card-sm"><div class="label">爸爸現金</div><div class="value-sm green" id="cash-dad-val">$0.00</div></div>
+  </div>
+  <button class="btn btn-blue" style="width:100%;justify-content:center;margin-bottom:16px" onclick="document.getElementById('cashD').showModal()">💵 存入 / 提領</button>
+  <div id="cash-logs"></div>
+</div>
+
+<!-- 績效 -->
+<div class="page" id="page-perf">
+  <div id="perf-content"></div>
+</div>
+
+<!-- 日誌 -->
+<div class="page" id="page-logs">
+  <div id="logs-content"></div>
+</div>
+
+<!-- ===== 買入 Dialog ===== -->
+<dialog id="buyD">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">買入股票</span>
+      <button class="close-btn" onclick="document.getElementById('buyD').close()">×</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">股票代號</label>
+      <input class="form-input" id="b-sym" type="text" placeholder="例: TSLA" style="text-transform:uppercase">
+    </div>
+    <div class="form-grid form-group">
+      <div>
+        <label class="form-label">買入價格</label>
+        <input class="form-input" id="b-price" type="text" inputmode="decimal" placeholder="0.00">
+      </div>
+      <div>
+        <label class="form-label">股數</label>
+        <input class="form-input" id="b-qty" type="text" inputmode="decimal" placeholder="0">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">手續費</label>
+      <input class="form-input" id="b-fee" type="text" inputmode="decimal" placeholder="0.99" value="0.99">
+    </div>
+    <div class="form-group">
+      <label class="form-label">帳戶</label>
+      <select class="form-input" id="b-acc">
+        <option value="my">我的帳戶</option>
+        <option value="dad">爸爸的帳戶</option>
+      </select>
+    </div>
+    <button class="btn btn-green" style="width:100%;justify-content:center;padding:14px" onclick="doBuy()">確認買入</button>
+  </div>
+</dialog>
+
+<!-- ===== 賣出 Dialog ===== -->
+<dialog id="sellD">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="sell-title">賣出</span>
+      <button class="close-btn" onclick="document.getElementById('sellD').close()">×</button>
+    </div>
+    <div class="stock-info">
+      <div class="label">持股數量</div>
+      <div class="value" id="sell-qty-display">0</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">賣出方式</label>
+      <div class="radio-group">
+        <label class="radio-label"><input type="radio" name="stype" value="all" id="s-all" onchange="toggleSellQty()"> 全數出清</label>
+        <label class="radio-label"><input type="radio" name="stype" value="partial" id="s-partial" onchange="toggleSellQty()" checked> 部分賣出</label>
+      </div>
+    </div>
+    <div class="form-group" id="sell-qty-group">
+      <label class="form-label">賣出股數</label>
+      <input class="form-input" id="s-qty" type="text" inputmode="decimal" placeholder="0">
+    </div>
+    <div class="form-grid form-group">
+      <div>
+        <label class="form-label">成交價</label>
+        <input class="form-input" id="s-price" type="text" inputmode="decimal" placeholder="0.00">
+      </div>
+      <div>
+        <label class="form-label">手續費</label>
+        <input class="form-input" id="s-fee" type="text" inputmode="decimal" placeholder="0.99" value="0.99">
+      </div>
+    </div>
+    <button class="btn btn-red" style="width:100%;justify-content:center;padding:14px" onclick="doSell()">確認賣出</button>
+  </div>
+</dialog>
+
+<!-- ===== 現金 Dialog ===== -->
+<dialog id="cashD">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">現金操作</span>
+      <button class="close-btn" onclick="document.getElementById('cashD').close()">×</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">操作類型</label>
+      <div class="radio-group">
+        <label class="radio-label"><input type="radio" name="ctype" value="deposit" checked> 存入</label>
+        <label class="radio-label"><input type="radio" name="ctype" value="withdraw"> 提領</label>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">帳戶</label>
+      <select class="form-input" id="c-acc">
+        <option value="my">我的帳戶</option>
+        <option value="dad">爸爸的帳戶</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">金額</label>
+      <input class="form-input" id="c-amt" type="text" inputmode="decimal" placeholder="0.00">
+    </div>
+    <div class="form-group">
+      <label class="form-label">備註（選填）</label>
+      <input class="form-input" id="c-remark" type="text" placeholder="備註">
+    </div>
+    <button class="btn btn-blue" style="width:100%;justify-content:center;padding:14px" onclick="doCash()">確認</button>
+  </div>
+</dialog>
+
+<script>
+const API_KEY = 'd7j38fpr01qp3g1rkso0d7j38fpr01qp3g1rksog';
+const KEYS = { H:'p_holdings', CM:'p_cash_my', CD:'p_cash_dad', LM:'p_logs_my', LD:'p_logs_dad', SM:'p_sold_my', SD:'p_sold_dad' };
+
+const load = (k,d) => { try { const v=localStorage.getItem(k); return v?JSON.parse(v):d; } catch(e){ return d; } };
+const save = (k,v) => { try { localStorage.setItem(k,JSON.stringify(v)); } catch(e){} };
+const fmt = n => (isNaN(n)?'0.00':Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}));
+const fmtN = n => (n>=0?'+':'-')+'$'+fmt(n);
+const ts = () => new Date().toLocaleString('zh-TW');
+
+let state = {
+  holdings: load(KEYS.H,[]),
+  cashMy: load(KEYS.CM,0),
+  cashDad: load(KEYS.CD,0),
+  logsMy: load(KEYS.LM,[]),
+  logsDad: load(KEYS.LD,[]),
+  soldMy: load(KEYS.SM,[]),
+  soldDad: load(KEYS.SD,[]),
+};
+let sellTarget = null;
+
+function persist(){
+  save(KEYS.H, state.holdings);
+  save(KEYS.CM, state.cashMy);
+  save(KEYS.CD, state.cashDad);
+  save(KEYS.LM, state.logsMy);
+  save(KEYS.LD, state.logsDad);
+  save(KEYS.SM, state.soldMy);
+  save(KEYS.SD, state.soldDad);
+}
+
+function showTab(name){
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const tabs=['overview','my','dad','cash','perf','logs'];
+    t.classList.toggle('active', tabs[i]===name);
+  });
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  render();
+}
+
+function openBuy(acc){
+  document.getElementById('b-acc').value = acc;
+  document.getElementById('b-sym').value = '';
+  document.getElementById('b-price').value = '';
+  document.getElementById('b-qty').value = '';
+  document.getElementById('b-fee').value = '0.99';
+  document.getElementById('buyD').showModal();
+}
+
+function toggleSellQty(){
+  const isAll = document.getElementById('s-all').checked;
+  document.getElementById('sell-qty-group').style.display = isAll ? 'none' : 'block';
+}
+
+function openSell(id){
+  const h = state.holdings.find(x=>x.id===id);
+  if(!h) return;
+  sellTarget = h;
+  document.getElementById('sell-title').textContent = '賣出 '+h.symbol;
+  document.getElementById('sell-qty-display').textContent = fmt(h.quantity);
+  document.getElementById('s-qty').value = '';
+  document.getElementById('s-price').value = h.currentPrice.toFixed(2);
+  document.getElementById('s-fee').value = '0.99';
+  document.getElementById('s-partial').checked = true;
+  document.getElementById('sell-qty-group').style.display = 'block';
+  document.getElementById('sellD').showModal();
+}
+
+function doBuy(){
+  const sym = document.getElementById('b-sym').value.toUpperCase().trim();
+  const price = parseFloat(document.getElementById('b-price').value);
+  const qty = parseFloat(document.getElementById('b-qty').value);
+  const fee = parseFloat(document.getElementById('b-fee').value)||0;
+  const acc = document.getElementById('b-acc').value;
+  if(!sym||isNaN(price)||isNaN(qty)||price<=0||qty<=0){ alert('請填入完整資訊'); return; }
+  const cost = price*qty+fee;
+  const cash = acc==='my'?state.cashMy:state.cashDad;
+  if(cash<cost){ alert('現金不足，請先存入美金'); return; }
+  const idx = state.holdings.findIndex(h=>h.symbol===sym&&h.account===acc);
+  if(idx>=0){
+    const ex = state.holdings[idx];
+    const newQty = ex.quantity+qty;
+    const newAvg = (ex.avgCost*ex.quantity+cost)/newQty;
+    state.holdings[idx] = {...ex, quantity:newQty, avgCost:newAvg, currentPrice:price};
+  } else {
+    state.holdings.push({id:Date.now(), symbol:sym, quantity:qty, avgCost:price, currentPrice:price, account:acc});
+  }
+  if(acc==='my'){ state.cashMy-=cost; state.logsMy.push({id:Date.now(),timestamp:ts(),category:'股票買入',details:`${sym} ${qty}股 @ $${price}`,amount:-cost}); }
+  else { state.cashDad-=cost; state.logsDad.push({id:Date.now(),timestamp:ts(),category:'股票買入',details:`${sym} ${qty}股 @ $${price}`,amount:-cost}); }
+  persist(); render();
+  document.getElementById('buyD').close();
+}
+
+function doSell(){
+  if(!sellTarget) return;
+  const isAll = document.getElementById('s-all').checked;
+  const qty = isAll ? sellTarget.quantity : parseFloat(document.getElementById('s-qty').value);
+  const price = parseFloat(document.getElementById('s-price').value);
+  const fee = parseFloat(document.getElementById('s-fee').value)||0;
+  if(isNaN(qty)||isNaN(price)||qty<=0||price<=0){ alert('請填入完整資訊'); return; }
+  if(qty>sellTarget.quantity){ alert('賣出股數超過持股數量'); return; }
+  const gross = qty*price;
+  const net = gross-fee;
+  const cost = qty*sellTarget.avgCost;
+  const gain = net-cost;
+  const gainPct = cost>0?((gain/cost)*100).toFixed(2):'0.00';
+  const idx = state.holdings.findIndex(h=>h.id===sellTarget.id);
+  if(qty>=sellTarget.quantity) state.holdings.splice(idx,1);
+  else state.holdings[idx].quantity-=qty;
+  const rec = {id:Date.now(),timestamp:ts(),symbol:sellTarget.symbol,quantity:qty,avgCost:sellTarget.avgCost,salePrice:price,costBasis:cost,grossProceeds:gross,fee,gainLoss:gain,gainLossPercent:gainPct,account:sellTarget.account};
+  const log = {id:Date.now(),timestamp:ts(),category:'股票賣出',details:`${sellTarget.symbol} ${qty}股 @ $${price}`,amount:net};
+  if(sellTarget.account==='my'){ state.cashMy+=net; state.soldMy.push(rec); state.logsMy.push(log); }
+  else { state.cashDad+=net; state.soldDad.push(rec); state.logsDad.push(log); }
+  persist(); render();
+  document.getElementById('sellD').close();
+  sellTarget=null;
+}
+
+function doCash(){
+  const ctype = document.querySelector('input[name="ctype"]:checked').value;
+  const acc = document.getElementById('c-acc').value;
+  const amt = parseFloat(document.getElementById('c-amt').value);
+  const remark = document.getElementById('c-remark').value.trim();
+  if(isNaN(amt)||amt<=0){ alert('請輸入有效金額'); return; }
+  if(ctype==='withdraw'){
+    if(acc==='my'&&state.cashMy<amt){ alert('我的帳戶現金不足'); return; }
+    if(acc==='dad'&&state.cashDad<amt){ alert('爸爸帳戶現金不足'); return; }
+  }
+  const tx = ctype==='deposit'?amt:-amt;
+  const log = {id:Date.now(),timestamp:ts(),category:ctype==='deposit'?'現金存入':'現金提領',details:remark||(ctype==='deposit'?'存入':'提領'),amount:tx,account:acc};
+  if(acc==='my'){ state.cashMy+=tx; state.logsMy.push(log); }
+  else { state.cashDad+=tx; state.logsDad.push(log); }
+  persist(); render();
+  document.getElementById('cashD').close();
+  document.getElementById('c-amt').value='';
+  document.getElementById('c-remark').value='';
+}
+
+async function syncPrices(){
+  if(state.holdings.length===0){ alert('沒有持股需要更新'); return; }
+  const btn = document.getElementById('syncBtn');
+  const icon = document.getElementById('syncIcon');
+  btn.classList.add('loading');
+  icon.classList.add('spinning');
+  btn.disabled=true;
+  try {
+    const updated = await Promise.all(state.holdings.map(async h=>{
+      try {
+        const r = await fetch(`https://finnhub.io/api/v1/quote?symbol=${h.symbol}&token=${API_KEY}`);
+        const d = await r.json();
+        return d.c&&d.c>0?{...h,currentPrice:d.c}:h;
+      } catch(e){ return h; }
+    }));
+    state.holdings = updated;
+    persist(); render();
+  } finally {
+    btn.classList.remove('loading');
+    icon.classList.remove('spinning');
+    icon.textContent='↻';
+    btn.disabled=false;
+  }
+}
+
+function renderTable(tbody, list){
+  if(list.length===0){ tbody.innerHTML='<tr><td colspan="6" class="empty">尚無持股</td></tr>'; return; }
+  tbody.innerHTML = list.map(h=>{
+    const mv = h.currentPrice*h.quantity;
+    const cost = h.avgCost*h.quantity;
+    const g = mv-cost;
+    const gp = cost>0?((g/cost)*100).toFixed(1):'0.0';
+    const gc = g>=0?'green':'red';
+    return `<tr>
+      <td class="symbol">${h.symbol}</td>
+      <td class="right">${fmt(h.quantity)}</td>
+      <td class="right muted">$${fmt(h.avgCost)}</td>
+      <td class="right">$${fmt(h.currentPrice)}</td>
+      <td class="right ${gc}">${g>=0?'+':'-'}$${fmt(g)}<br><small>${g>=0?'+':''}${gp}%</small></td>
+      <td class="right"><button class="btn btn-red btn-sm" onclick="openSell(${h.id})">賣出</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderPerf(){
+  const sections = [['我的',state.soldMy],['爸爸',state.soldDad]];
+  document.getElementById('perf-content').innerHTML = sections.map(([name,sold])=>{
+    const wins = sold.filter(r=>r.gainLoss>0).length;
+    const rate = sold.length>0?((wins/sold.length)*100).toFixed(0):'--';
+    const avg = sold.length>0?(sold.reduce((s,r)=>s+parseFloat(r.gainLossPercent),0)/sold.length).toFixed(2):'--';
+    const best = sold.length>0?Math.max(...sold.map(r=>r.gainLoss)):0;
+    const worst = sold.length>0?Math.min(...sold.map(r=>r.gainLoss)):0;
+    const records = sold.slice().reverse().map(r=>`
+      <div class="log-item">
+        <div><div style="font-weight:600">${r.symbol} <span style="font-size:12px;color:var(--text3)">${r.quantity}股</span></div>
+          <div class="log-meta">${r.timestamp}</div></div>
+        <div class="${r.gainLoss>=0?'green':'red'}" style="font-weight:700;text-align:right">
+          ${r.gainLoss>=0?'+':'-'}$${fmt(r.gainLoss)}<br>
+          <small>${r.gainLoss>=0?'+':''}${r.gainLossPercent}%</small>
+        </div>
+      </div>`).join('');
+    return `<div style="margin-bottom:24px">
+      <div style="font-size:16px;font-weight:700;margin-bottom:12px">${name}的績效</div>
+      <div class="grid2" style="margin-bottom:12px">
+        <div class="card-sm"><div class="label">勝率</div><div class="value-sm ${rate>=50?'green':'red'}">${rate}%</div></div>
+        <div class="card-sm"><div class="label">平均報酬</div><div class="value-sm ${avg>=0?'green':'red'}">${avg}%</div></div>
+      </div>
+      <div class="card">${sold.length===0?'<div class="empty">尚無已平倉交易</div>':records}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderLogs(){
+  const all = [
+    ...state.logsMy.map(l=>({...l,who:'我的'})),
+    ...state.logsDad.map(l=>({...l,who:'爸爸'}))
+  ].sort((a,b)=>b.id-a.id);
+  document.getElementById('logs-content').innerHTML = all.length===0?
+    '<div class="card"><div class="empty">尚無交易記錄</div></div>':
+    '<div class="card">'+all.map(l=>`
+      <div class="log-item">
+        <div>
+          <div style="font-weight:600">${l.who} - ${l.category}</div>
+          <div class="log-meta">${l.timestamp} · ${l.details}</div>
+        </div>
+        <div class="${l.amount>=0?'green':'red'}" style="font-weight:700;white-space:nowrap">
+          ${l.amount>=0?'+':'-'}$${fmt(l.amount)}
+        </div>
+      </div>`).join('')+'</div>';
+}
+
+function renderCashLogs(){
+  const logs = [
+    ...state.logsMy.filter(l=>l.category.includes('現金')).map(l=>({...l,who:'我的'})),
+    ...state.logsDad.filter(l=>l.category.includes('現金')).map(l=>({...l,who:'爸爸'}))
+  ].sort((a,b)=>b.id-a.id);
+  document.getElementById('cash-logs').innerHTML = logs.length===0?
+    '<div class="card"><div class="empty">尚無現金記錄</div></div>':
+    '<div class="card">'+logs.map(l=>`
+      <div class="log-item">
+        <div><div style="font-weight:600">${l.who} - ${l.category}</div>
+          <div class="log-meta">${l.timestamp}${l.details?' · '+l.details:''}</div></div>
+        <div class="${l.amount>=0?'green':'red'}" style="font-weight:700">
+          ${l.amount>=0?'+':'-'}$${fmt(l.amount)}
+        </div>
+      </div>`).join('')+'</div>';
+}
+
+function render(){
+  const myH = state.holdings.filter(h=>h.account==='my');
+  const dadH = state.holdings.filter(h=>h.account==='dad');
+  const myMV = myH.reduce((s,h)=>s+h.currentPrice*h.quantity,0);
+  const myCost = myH.reduce((s,h)=>s+h.avgCost*h.quantity,0);
+  const dadMV = dadH.reduce((s,h)=>s+h.currentPrice*h.quantity,0);
+  const dadCost = dadH.reduce((s,h)=>s+h.avgCost*h.quantity,0);
+  const myG = myMV-myCost;
+  const dadG = dadMV-dadCost;
+  const myReal = state.soldMy.reduce((s,r)=>s+r.gainLoss,0);
+  const dadReal = state.soldDad.reduce((s,r)=>s+r.gainLoss,0);
+
+  // 總覽
+  document.getElementById('ov-cash-my').textContent='$'+fmt(state.cashMy);
+  document.getElementById('ov-cash-dad').textContent='$'+fmt(state.cashDad);
+  document.getElementById('ov-mv-my').textContent='$'+fmt(myMV);
+  document.getElementById('ov-mv-dad').textContent='$'+fmt(dadMV);
+  const omg = document.getElementById('ov-gain-my');
+  omg.textContent=(myG>=0?'+':'-')+'$'+fmt(myG); omg.className=myG>=0?'green':'red';
+  const odg = document.getElementById('ov-gain-dad');
+  odg.textContent=(dadG>=0?'+':'-')+'$'+fmt(dadG); odg.className=dadG>=0?'green':'red';
+  const rm = document.getElementById('ov-real-my');
+  rm.textContent=(myReal>=0?'+':'-')+'$'+fmt(myReal); rm.className=myReal>=0?'green':'red';
+  const rd = document.getElementById('ov-real-dad');
+  rd.textContent=(dadReal>=0?'+':'-')+'$'+fmt(dadReal); rd.className=dadReal>=0?'green':'red';
+
+  // 我的
+  document.getElementById('my-cash').textContent='$'+fmt(state.cashMy);
+  renderTable(document.getElementById('my-table'), myH);
+
+  // 爸爸
+  document.getElementById('dad-cash').textContent='$'+fmt(state.cashDad);
+  renderTable(document.getElementById('dad-table'), dadH);
+
+  // 現金
+  document.getElementById('cash-my-val').textContent='$'+fmt(state.cashMy);
+  document.getElementById('cash-dad-val').textContent='$'+fmt(state.cashDad);
+  renderCashLogs();
+
+  // 績效
+  renderPerf();
+
+  // 日誌
+  renderLogs();
+}
+
+render();
+</script>
+</body>
+</html>
